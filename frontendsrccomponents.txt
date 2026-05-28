@@ -1,0 +1,404 @@
+# frontend/src/components/ Folder Structure
+
+```bash
+frontend/src/components/
+│
+├── Navbar.js
+├── Loader.js
+├── ProtectedRoute.js
+├── PostCard.js
+├── PostForm.js
+├── CommentSection.js
+├── CommentItem.js
+├── SearchBar.js
+├── ErrorMessage.js
+└── EmptyState.js
+```
+
+---
+
+# 1. Navbar.js
+
+```javascript
+import React from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+
+const Navbar = () => {
+  const navigate = useNavigate();
+
+  const {
+    user,
+    isAuthenticated,
+    logout,
+  } = useAuth();
+
+  const handleLogout = () => {
+    logout();
+    navigate('/login');
+  };
+
+  return (
+    <nav className="navbar">
+      <div className="navbar-container">
+        <Link to="/" className="logo">
+          BlogPlatform
+        </Link>
+
+        <div className="nav-links">
+          {isAuthenticated ? (
+            <>
+              <Link to="/dashboard">Dashboard</Link>
+              <Link to="/create-post">Create Post</Link>
+              <Link to="/profile">{user?.username}</Link>
+
+              <button
+                className="logout-button"
+                onClick={handleLogout}
+              >
+                Logout
+              </button>
+            </>
+          ) : (
+            <>
+              <Link to="/login">Login</Link>
+              <Link to="/register">Register</Link>
+            </>
+          )}
+        </div>
+      </div>
+    </nav>
+  );
+};
+
+export default Navbar;
+```
+
+---
+
+# 2. Loader.js
+
+```javascript
+import React from 'react';
+
+const Loader = () => {
+  return (
+    <div className="loader-container">
+      <h3>Loading...</h3>
+    </div>
+  );
+};
+
+export default Loader;
+```
+
+---
+
+# 3. ProtectedRoute.js
+
+```javascript
+import React from 'react';
+import { Navigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import Loader from './Loader';
+
+const ProtectedRoute = ({ children }) => {
+  const {
+    isAuthenticated,
+    loading,
+  } = useAuth();
+
+  if (loading) {
+    return <Loader />;
+  }
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+
+  return children;
+};
+
+export default ProtectedRoute;
+```
+
+---
+
+# 4. PostCard.js
+
+```javascript
+import React from 'react';
+import { Link } from 'react-router-dom';
+
+const PostCard = ({
+  post,
+  onDeletePost,
+}) => {
+  const {
+    _id,
+    title,
+    content,
+    author,
+    createdAt,
+  } = post;
+
+  return (
+    <div className="post-card">
+      <h2>{title}</h2>
+
+      <p>
+        {content.substring(0, 150)}...
+      </p>
+
+      <div className="post-meta">
+        <span>Author: {author?.username}</span>
+
+        <span>
+          {new Date(createdAt).toLocaleDateString()}
+        </span>
+      </div>
+
+      <div className="post-actions">
+        <Link to={`/edit-post/${_id}`}>
+          Edit
+        </Link>
+
+        <button onClick={() => onDeletePost(_id)}>
+          Delete
+        </button>
+      </div>
+    </div>
+  );
+};
+
+export default PostCard;
+```
+
+---
+
+# 5. PostForm.js
+
+```javascript
+import React, { useState } from 'react';
+
+const PostForm = ({
+  initialValues,
+  onSubmitPost,
+  submitButtonText,
+}) => {
+  const [title, setTitle] = useState(
+    initialValues?.title || ''
+  );
+
+  const [content, setContent] = useState(
+    initialValues?.content || ''
+  );
+
+  const handleSubmit = (event) => {
+    event.preventDefault();
+
+    onSubmitPost({
+      title,
+      content,
+    });
+  };
+
+  return (
+    <form
+      className="post-form"
+      onSubmit={handleSubmit}
+    >
+      <input
+        type="text"
+        placeholder="Enter post title"
+        value={title}
+        onChange={(event) =>
+          setTitle(event.target.value)
+        }
+        required
+      />
+
+      <textarea
+        rows="10"
+        placeholder="Write your content..."
+        value={content}
+        onChange={(event) =>
+          setContent(event.target.value)
+        }
+        required
+      />
+
+      <button type="submit">
+        {submitButtonText}
+      </button>
+    </form>
+  );
+};
+
+export default PostForm;
+```
+
+---
+
+# 6. CommentSection.js
+
+```javascript
+import React, { useState } from 'react';
+import CommentItem from './CommentItem';
+
+const CommentSection = ({
+  comments,
+  onAddComment,
+}) => {
+  const [commentText, setCommentText] = useState('');
+
+  const handleSubmit = (event) => {
+    event.preventDefault();
+
+    if (!commentText.trim()) {
+      return;
+    }
+
+    onAddComment(commentText);
+
+    setCommentText('');
+  };
+
+  return (
+    <div className="comment-section">
+      <h3>Comments</h3>
+
+      <form onSubmit={handleSubmit}>
+        <textarea
+          placeholder="Write a comment..."
+          value={commentText}
+          onChange={(event) =>
+            setCommentText(event.target.value)
+          }
+        />
+
+        <button type="submit">
+          Add Comment
+        </button>
+      </form>
+
+      <div className="comment-list">
+        {comments.map((comment) => (
+          <CommentItem
+            key={comment._id}
+            comment={comment}
+          />
+        ))}
+      </div>
+    </div>
+  );
+};
+
+export default CommentSection;
+```
+
+---
+
+# 7. CommentItem.js
+
+```javascript
+import React from 'react';
+
+const CommentItem = ({ comment }) => {
+  return (
+    <div className="comment-item">
+      <h4>{comment.user?.username}</h4>
+
+      <p>{comment.commentText}</p>
+
+      <small>
+        {new Date(comment.createdAt).toLocaleString()}
+      </small>
+    </div>
+  );
+};
+
+export default CommentItem;
+```
+
+---
+
+# 8. SearchBar.js
+
+```javascript
+import React from 'react';
+
+const SearchBar = ({
+  searchKeyword,
+  setSearchKeyword,
+  onSearch,
+}) => {
+  const handleSubmit = (event) => {
+    event.preventDefault();
+
+    onSearch();
+  };
+
+  return (
+    <form
+      className="search-bar"
+      onSubmit={handleSubmit}
+    >
+      <input
+        type="text"
+        placeholder="Search blog posts..."
+        value={searchKeyword}
+        onChange={(event) =>
+          setSearchKeyword(event.target.value)
+        }
+      />
+
+      <button type="submit">
+        Search
+      </button>
+    </form>
+  );
+};
+
+export default SearchBar;
+```
+
+---
+
+# 9. ErrorMessage.js
+
+```javascript
+import React from 'react';
+
+const ErrorMessage = ({ message }) => {
+  if (!message) {
+    return null;
+  }
+
+  return (
+    <div className="error-message">
+      <p>{message}</p>
+    </div>
+  );
+};
+
+export default ErrorMessage;
+```
+
+---
+
+# 10. EmptyState.js
+
+```javascript
+import React from 'react';
+
+const EmptyState = ({ message }) => {
+  return (
+    <div className="empty-state">
+      <h3>{message}</h3>
+    </div>
+  );
+};
+
+export default EmptyState;
+```

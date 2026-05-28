@@ -1,0 +1,167 @@
+# docker-compose.yml
+
+```yaml id="n5x8qr"
+version: '3.9'
+
+services:
+
+  mongodb:
+    image: mongo:7.0
+    container_name: blog-platform-mongodb
+
+    restart: always
+
+    ports:
+      - "27017:27017"
+
+    environment:
+      MONGO_INITDB_DATABASE: blog-platform
+
+    volumes:
+      - mongodb_data:/data/db
+
+    networks:
+      - blog-platform-network
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+
+    container_name: blog-platform-backend
+
+    restart: always
+
+    ports:
+      - "5000:5000"
+
+    environment:
+      PORT: 5000
+      NODE_ENV: development
+      MONGO_URI: mongodb://mongodb:27017/blog-platform
+      JWT_SECRET: your_jwt_secret_key
+      JWT_REFRESH_SECRET: your_refresh_secret_key
+
+    depends_on:
+      - mongodb
+
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+
+    networks:
+      - blog-platform-network
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+
+    container_name: blog-platform-frontend
+
+    restart: always
+
+    ports:
+      - "3000:3000"
+
+    environment:
+      REACT_APP_API_URL: http://localhost:5000/api
+
+    depends_on:
+      - backend
+
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+
+    stdin_open: true
+    tty: true
+
+    networks:
+      - blog-platform-network
+
+volumes:
+  mongodb_data:
+
+networks:
+  blog-platform-network:
+    driver: bridge
+```
+
+---
+
+# backend/Dockerfile
+
+```dockerfile id="z2k9fd"
+FROM node:20
+
+WORKDIR /app
+
+COPY package*.json ./
+
+RUN npm install
+
+COPY . .
+
+EXPOSE 5000
+
+CMD ["npm", "run", "dev"]
+```
+
+---
+
+# frontend/Dockerfile
+
+```dockerfile id="v4m7qp"
+FROM node:20
+
+WORKDIR /app
+
+COPY package*.json ./
+
+RUN npm install
+
+COPY . .
+
+EXPOSE 3000
+
+CMD ["npm", "start"]
+```
+
+---
+
+# Run Docker Containers
+
+```bash id="p8x2tw"
+docker-compose up --build
+```
+
+---
+
+# Stop Docker Containers
+
+```bash id="f6j1ns"
+docker-compose down
+```
+
+---
+
+# Access Applications
+
+## Frontend
+
+```bash id="q4r8yk"
+http://localhost:3000
+```
+
+## Backend API
+
+```bash id="w9m3zx"
+http://localhost:5000
+```
+
+## MongoDB
+
+```bash id="h2v6pc"
+mongodb://localhost:27017
+```

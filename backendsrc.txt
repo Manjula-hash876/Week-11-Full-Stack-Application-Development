@@ -1,0 +1,662 @@
+# backend/src/ Folder Structure
+
+```bash id="m3h9x2"
+backend/src/
+│
+├── config/
+│   └── database.js
+│
+├── controllers/
+│   ├── authController.js
+│   ├── postController.js
+│   ├── commentController.js
+│   └── userController.js
+│
+├── middleware/
+│   ├── authMiddleware.js
+│   ├── errorMiddleware.js
+│   └── validateMiddleware.js
+│
+├── models/
+│   ├── User.js
+│   ├── Post.js
+│   └── Comment.js
+│
+├── routes/
+│   ├── authRoutes.js
+│   ├── postRoutes.js
+│   ├── commentRoutes.js
+│   └── userRoutes.js
+│
+├── utils/
+│   ├── generateToken.js
+│   └── generateRefreshToken.js
+│
+├── app.js
+└── server.js
+```
+
+---
+
+# 1. config/database.js
+
+```javascript id="6f8q2n"
+import mongoose from 'mongoose';
+
+const connectDatabase = async () => {
+  try {
+    const databaseConnection =
+      await mongoose.connect(
+        process.env.MONGO_URI
+      );
+
+    console.log(
+      `MongoDB Connected: ${databaseConnection.connection.host}`
+    );
+  } catch (error) {
+    console.error(
+      'Database connection failed:',
+      error.message
+    );
+
+    process.exit(1);
+  }
+};
+
+export default connectDatabase;
+```
+
+---
+
+# 2. models/User.js
+
+```javascript id="j9z2mn"
+import mongoose from 'mongoose';
+import bcrypt from 'bcryptjs';
+
+const userSchema =
+  new mongoose.Schema(
+    {
+      username: {
+        type: String,
+        required: true,
+        trim: true,
+      },
+
+      email: {
+        type: String,
+        required: true,
+        unique: true,
+      },
+
+      password: {
+        type: String,
+        required: true,
+      },
+
+      profileImage: {
+        type: String,
+        default: '',
+      },
+    },
+    {
+      timestamps: true,
+    }
+  );
+
+userSchema.pre(
+  'save',
+  async function (next) {
+    if (!this.isModified('password')) {
+      next();
+    }
+
+    const salt =
+      await bcrypt.genSalt(10);
+
+    this.password =
+      await bcrypt.hash(
+        this.password,
+        salt
+      );
+  }
+);
+
+userSchema.methods.comparePassword =
+  async function (enteredPassword) {
+    return bcrypt.compare(
+      enteredPassword,
+      this.password
+    );
+  };
+
+const User = mongoose.model(
+  'User',
+  userSchema
+);
+
+export default User;
+```
+
+---
+
+# 3. models/Post.js
+
+```javascript id="d7t2kx"
+import mongoose from 'mongoose';
+
+const postSchema =
+  new mongoose.Schema(
+    {
+      title: {
+        type: String,
+        required: true,
+      },
+
+      content: {
+        type: String,
+        required: true,
+      },
+
+      author: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+      },
+
+      likes: [
+        {
+          type:
+            mongoose.Schema.Types.ObjectId,
+          ref: 'User',
+        },
+      ],
+    },
+    {
+      timestamps: true,
+    }
+  );
+
+const Post = mongoose.model(
+  'Post',
+  postSchema
+);
+
+export default Post;
+```
+
+---
+
+# 4. models/Comment.js
+
+```javascript id="a4g9qp"
+import mongoose from 'mongoose';
+
+const commentSchema =
+  new mongoose.Schema(
+    {
+      commentText: {
+        type: String,
+        required: true,
+      },
+
+      post: {
+        type:
+          mongoose.Schema.Types.ObjectId,
+        ref: 'Post',
+      },
+
+      user: {
+        type:
+          mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+      },
+
+      parentComment: {
+        type:
+          mongoose.Schema.Types.ObjectId,
+        ref: 'Comment',
+        default: null,
+      },
+    },
+    {
+      timestamps: true,
+    }
+  );
+
+const Comment = mongoose.model(
+  'Comment',
+  commentSchema
+);
+
+export default Comment;
+```
+
+---
+
+# 5. middleware/authMiddleware.js
+
+```javascript id="r2h6vx"
+import jwt from 'jsonwebtoken';
+import User from '../models/User.js';
+
+const protectRoute = async (
+  request,
+  response,
+  next
+) => {
+  try {
+    let token;
+
+    if (
+      request.headers.authorization &&
+      request.headers.authorization.startsWith(
+        'Bearer'
+      )
+    ) {
+      token =
+        request.headers.authorization.split(
+          ' '
+        )[1];
+    }
+
+    if (!token) {
+      return response.status(401).json({
+        message:
+          'Unauthorized access',
+      });
+    }
+
+    const decodedToken =
+      jwt.verify(
+        token,
+        process.env.JWT_SECRET
+      );
+
+    request.user =
+      await User.findById(
+        decodedToken.userId
+      ).select('-password');
+
+    next();
+  } catch (error) {
+    response.status(401).json({
+      message: 'Invalid token',
+    });
+  }
+};
+
+export default protectRoute;
+```
+
+---
+
+# 6. middleware/errorMiddleware.js
+
+```javascript id="f0m1yk"
+const errorHandler = (
+  error,
+  request,
+  response,
+  next
+) => {
+  const statusCode =
+    response.statusCode === 200
+      ? 500
+      : response.statusCode;
+
+  response.status(statusCode);
+
+  response.json({
+    message: error.message,
+    stack:
+      process.env.NODE_ENV ===
+      'production'
+        ? null
+        : error.stack,
+  });
+};
+
+export default errorHandler;
+```
+
+---
+
+# 7. utils/generateToken.js
+
+```javascript id="9w5dpl"
+import jwt from 'jsonwebtoken';
+
+const generateAccessToken = (
+  userId
+) => {
+  return jwt.sign(
+    { userId },
+    process.env.JWT_SECRET,
+    {
+      expiresIn: '15m',
+    }
+  );
+};
+
+export default generateAccessToken;
+```
+
+---
+
+# 8. utils/generateRefreshToken.js
+
+```javascript id="t4j8mv"
+import jwt from 'jsonwebtoken';
+
+const generateRefreshToken = (
+  userId
+) => {
+  return jwt.sign(
+    { userId },
+    process.env.JWT_REFRESH_SECRET,
+    {
+      expiresIn: '7d',
+    }
+  );
+};
+
+export default generateRefreshToken;
+```
+
+---
+
+# 9. controllers/authController.js
+
+```javascript id="y6k2pc"
+import User from '../models/User.js';
+
+import generateAccessToken from '../utils/generateToken.js';
+
+import generateRefreshToken from '../utils/generateRefreshToken.js';
+
+export const registerUser =
+  async (
+    request,
+    response
+  ) => {
+    try {
+      const {
+        username,
+        email,
+        password,
+      } = request.body;
+
+      const existingUser =
+        await User.findOne({
+          email,
+        });
+
+      if (existingUser) {
+        return response.status(400).json({
+          message:
+            'User already exists',
+        });
+      }
+
+      const newUser =
+        await User.create({
+          username,
+          email,
+          password,
+        });
+
+      response.status(201).json({
+        user: newUser,
+        accessToken:
+          generateAccessToken(
+            newUser._id
+          ),
+        refreshToken:
+          generateRefreshToken(
+            newUser._id
+          ),
+      });
+    } catch (error) {
+      response.status(500).json({
+        message:
+          'Registration failed',
+      });
+    }
+  };
+
+export const loginUser =
+  async (
+    request,
+    response
+  ) => {
+    try {
+      const {
+        email,
+        password,
+      } = request.body;
+
+      const existingUser =
+        await User.findOne({
+          email,
+        });
+
+      if (
+        !existingUser ||
+        !(await existingUser.comparePassword(
+          password
+        ))
+      ) {
+        return response.status(401).json({
+          message:
+            'Invalid credentials',
+        });
+      }
+
+      response.json({
+        user: existingUser,
+        accessToken:
+          generateAccessToken(
+            existingUser._id
+          ),
+        refreshToken:
+          generateRefreshToken(
+            existingUser._id
+          ),
+      });
+    } catch (error) {
+      response.status(500).json({
+        message: 'Login failed',
+      });
+    }
+  };
+```
+
+---
+
+# 10. controllers/postController.js
+
+```javascript id="x7l2rb"
+import Post from '../models/Post.js';
+
+export const createPost =
+  async (
+    request,
+    response
+  ) => {
+    try {
+      const {
+        title,
+        content,
+      } = request.body;
+
+      const newPost =
+        await Post.create({
+          title,
+          content,
+          author:
+            request.user._id,
+        });
+
+      response.status(201).json({
+        post: newPost,
+      });
+    } catch (error) {
+      response.status(500).json({
+        message:
+          'Failed to create post',
+      });
+    }
+  };
+
+export const getAllPosts =
+  async (
+    request,
+    response
+  ) => {
+    try {
+      const posts =
+        await Post.find()
+          .populate(
+            'author',
+            'username email'
+          )
+          .sort({
+            createdAt: -1,
+          });
+
+      response.json({
+        posts,
+      });
+    } catch (error) {
+      response.status(500).json({
+        message:
+          'Failed to fetch posts',
+      });
+    }
+  };
+```
+
+---
+
+# 11. routes/authRoutes.js
+
+```javascript id="p8x5cn"
+import express from 'express';
+
+import {
+  registerUser,
+  loginUser,
+} from '../controllers/authController.js';
+
+const router = express.Router();
+
+router.post(
+  '/register',
+  registerUser
+);
+
+router.post(
+  '/login',
+  loginUser
+);
+
+export default router;
+```
+
+---
+
+# 12. routes/postRoutes.js
+
+```javascript id="m1r7qw"
+import express from 'express';
+
+import {
+  createPost,
+  getAllPosts,
+} from '../controllers/postController.js';
+
+import protectRoute from '../middleware/authMiddleware.js';
+
+const router = express.Router();
+
+router.get(
+  '/',
+  getAllPosts
+);
+
+router.post(
+  '/',
+  protectRoute,
+  createPost
+);
+
+export default router;
+```
+
+---
+
+# 13. app.js
+
+```javascript id="z3f9el"
+import express from 'express';
+import cors from 'cors';
+import dotenv from 'dotenv';
+
+import authRoutes from './routes/authRoutes.js';
+import postRoutes from './routes/postRoutes.js';
+
+import errorHandler from './middleware/errorMiddleware.js';
+
+dotenv.config();
+
+const app = express();
+
+app.use(cors());
+
+app.use(express.json());
+
+app.use(
+  '/api/auth',
+  authRoutes
+);
+
+app.use(
+  '/api/posts',
+  postRoutes
+);
+
+app.get('/', (request, response) => {
+  response.send(
+    'Blog API Running Successfully'
+  );
+});
+
+app.use(errorHandler);
+
+export default app;
+```
+
+---
+
+# 14. server.js
+
+```javascript id="k6d2vu"
+import dotenv from 'dotenv';
+
+import app from './app.js';
+
+import connectDatabase from './config/database.js';
+
+dotenv.config();
+
+const PORT =
+  process.env.PORT || 5000;
+
+connectDatabase();
+
+app.listen(PORT, () => {
+  console.log(
+    `Server running on port ${PORT}`
+  );
+});
+```

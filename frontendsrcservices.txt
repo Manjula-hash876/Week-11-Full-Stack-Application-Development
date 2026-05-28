@@ -1,0 +1,332 @@
+# frontend/src/services/ Folder Structure
+
+```bash id="4r0lmu"
+frontend/src/services/
+│
+├── api.js
+├── authService.js
+├── postService.js
+├── commentService.js
+└── userService.js
+```
+
+---
+
+# 1. api.js
+
+```javascript id="e0jlwm"
+import axios from 'axios';
+
+const API_BASE_URL =
+  process.env.REACT_APP_API_URL ||
+  'http://localhost:5000/api';
+
+const apiClient = axios.create({
+  baseURL: API_BASE_URL,
+  headers: {
+    'Content-Type':
+      'application/json',
+  },
+});
+
+apiClient.interceptors.request.use(
+  (config) => {
+    const accessToken =
+      localStorage.getItem(
+        'accessToken'
+      );
+
+    if (accessToken) {
+      config.headers.Authorization =
+        `Bearer ${accessToken}`;
+    }
+
+    return config;
+  },
+  (error) => {
+    return Promise.reject(error);
+  }
+);
+
+apiClient.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    if (
+      error.response?.status === 401
+    ) {
+      localStorage.removeItem(
+        'accessToken'
+      );
+
+      localStorage.removeItem(
+        'refreshToken'
+      );
+
+      window.location.href =
+        '/login';
+    }
+
+    return Promise.reject(error);
+  }
+);
+
+export default apiClient;
+```
+
+---
+
+# 2. authService.js
+
+```javascript id="jlwm1u"
+import apiClient from './api';
+
+export const loginUser = async (
+  loginData
+) => {
+  const response = await apiClient.post(
+    '/auth/login',
+    loginData
+  );
+
+  return response.data;
+};
+
+export const registerUser =
+  async (registrationData) => {
+    const response =
+      await apiClient.post(
+        '/auth/register',
+        registrationData
+      );
+
+    return response.data;
+  };
+
+export const getCurrentUser =
+  async () => {
+    const response =
+      await apiClient.get(
+        '/auth/me'
+      );
+
+    return response.data;
+  };
+
+export const refreshAccessToken =
+  async (refreshToken) => {
+    const response =
+      await apiClient.post(
+        '/auth/refresh-token',
+        {
+          refreshToken,
+        }
+      );
+
+    return response.data;
+  };
+
+export const logoutUser =
+  async () => {
+    const response =
+      await apiClient.post(
+        '/auth/logout'
+      );
+
+    return response.data;
+  };
+```
+
+---
+
+# 3. postService.js
+
+```javascript id="m2vjlwm"
+import apiClient from './api';
+
+export const getAllPosts =
+  async () => {
+    const response =
+      await apiClient.get(
+        '/posts'
+      );
+
+    return response.data;
+  };
+
+export const getPostById =
+  async (postId) => {
+    const response =
+      await apiClient.get(
+        `/posts/${postId}`
+      );
+
+    return response.data;
+  };
+
+export const createPost =
+  async (postData) => {
+    const response =
+      await apiClient.post(
+        '/posts',
+        postData
+      );
+
+    return response.data;
+  };
+
+export const updatePost =
+  async (
+    postId,
+    updatedPostData
+  ) => {
+    const response =
+      await apiClient.put(
+        `/posts/${postId}`,
+        updatedPostData
+      );
+
+    return response.data;
+  };
+
+export const deletePost =
+  async (postId) => {
+    const response =
+      await apiClient.delete(
+        `/posts/${postId}`
+      );
+
+    return response.data;
+  };
+
+export const searchPosts =
+  async (searchKeyword) => {
+    const response =
+      await apiClient.get(
+        `/posts/search?query=${searchKeyword}`
+      );
+
+    return response.data;
+  };
+
+export const likePost =
+  async (postId) => {
+    const response =
+      await apiClient.patch(
+        `/posts/${postId}/like`
+      );
+
+    return response.data;
+  };
+```
+
+---
+
+# 4. commentService.js
+
+```javascript id="qz6jlwm"
+import apiClient from './api';
+
+export const getCommentsByPost =
+  async (postId) => {
+    const response =
+      await apiClient.get(
+        `/comments/${postId}`
+      );
+
+    return response.data;
+  };
+
+export const addComment =
+  async (
+    postId,
+    commentData
+  ) => {
+    const response =
+      await apiClient.post(
+        `/comments/${postId}`,
+        commentData
+      );
+
+    return response.data;
+  };
+
+export const updateComment =
+  async (
+    commentId,
+    updatedCommentData
+  ) => {
+    const response =
+      await apiClient.put(
+        `/comments/${commentId}`,
+        updatedCommentData
+      );
+
+    return response.data;
+  };
+
+export const deleteComment =
+  async (commentId) => {
+    const response =
+      await apiClient.delete(
+        `/comments/${commentId}`
+      );
+
+    return response.data;
+  };
+```
+
+---
+
+# 5. userService.js
+
+```javascript id="vjlwm7"
+import apiClient from './api';
+
+export const getUserProfile =
+  async () => {
+    const response =
+      await apiClient.get(
+        '/users/profile'
+      );
+
+    return response.data;
+  };
+
+export const updateUserProfile =
+  async (profileData) => {
+    const response =
+      await apiClient.put(
+        '/users/profile',
+        profileData
+      );
+
+    return response.data;
+  };
+
+export const uploadProfileImage =
+  async (formData) => {
+    const response =
+      await apiClient.post(
+        '/users/upload-profile-image',
+        formData,
+        {
+          headers: {
+            'Content-Type':
+              'multipart/form-data',
+          },
+        }
+      );
+
+    return response.data;
+  };
+
+export const getUserPosts =
+  async (userId) => {
+    const response =
+      await apiClient.get(
+        `/users/${userId}/posts`
+      );
+
+    return response.data;
+  };
+```

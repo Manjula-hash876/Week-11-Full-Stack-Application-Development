@@ -1,0 +1,79 @@
+# backend/package.json
+
+```json id="3pk2yq"
+{
+  "name": "blog-platform-backend",
+  "version": "1.0.0",
+  "description": "Backend API for Full Stack Blogging Platform",
+  "main": "src/server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "nodemon src/server.js",
+    "test": "echo \"No test cases added yet\" && exit 0"
+  },
+  "keywords": [
+    "mern",
+    "blog-platform",
+    "nodejs",
+    "express",
+    "mongodb",
+    "jwt-authentication"
+  ],
+  "author": "Manjula Kalluri",
+  "license": "ISC",
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.5.0",
+    "express": "^4.19.2",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^8.14.1",
+    "morgan": "^1.10.0",
+    "multer": "^1.4.5-lts.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.0"
+  }
+}
+```
+
+---
+
+# Recommended Installation Commands
+
+```bash id="6kq9mx"
+npm install
+```
+
+---
+
+# Run Development Server
+
+```bash id="n2f7vz"
+npm run dev
+```
+
+---
+
+# Run Production Server
+
+```bash id="m5d8lp"
+npm start
+```
+
+---
+
+# Suggested .env File
+
+```env id="c4x8qa"
+PORT=5000
+
+MONGO_URI=mongodb://localhost:27017/blog-platform
+
+JWT_SECRET=your_jwt_secret_key
+
+JWT_REFRESH_SECRET=your_refresh_secret_key
+
+NODE_ENV=development
+```
